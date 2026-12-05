@@ -64,6 +64,11 @@ jobs:
           mkdir -p bundle/packages
           cp -R packages/. bundle/packages/
           printf '%s\\n' "${{ matrix.label }}" > bundle/TARGET.txt
+      - name: Install Linux Qt runtime libraries for executable smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1
       - name: Test Linux offline build kit and compile demo
         if: runner.os == 'Linux'
         shell: bash
