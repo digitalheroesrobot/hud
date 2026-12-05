@@ -53,6 +53,22 @@ Each release publishes three ZIPs per target:
 
 Extract the ZIP on the matching operating system. For the runtime and build-kit ZIPs, the extracted directory contains the `packages/` directory. Open a terminal in that directory before running the commands below.
 
+## 4.1 One-command Linux wheelhouse download from a repository clone
+
+A normal Git clone does not contain the large platform wheelhouse files. Team members can still start from only the repository URL: clone the repository, then run the downloader below. It automatically fetches the latest Ubuntu 22.04 x86_64 runtime release and places the Linux wheels in the directory expected by `linux/install.sh`.
+
+```bash
+git clone https://github.com/digitalheroesrobot/hud.git
+cd hud
+bash packages/linux/download-wheelhouse.sh
+cd packages
+bash linux/install.sh
+```
+
+The downloader requires `curl` and `unzip`. It downloads the latest stable asset through GitHub's `releases/latest/download` URL, so team members do not need to open the Releases page or copy a version-specific URL. It only downloads the Linux core, visualization, and build wheelhouse directories; the standard runtime installation uses the core wheels.
+
+For Windows, download the matching Windows runtime ZIP from [GitHub Releases](https://github.com/digitalheroesrobot/hud/releases) and extract it before running the PowerShell installer.
+
 ## 4. Install the minimal Python/Qt runtime
 
 This profile is intended for developing or running Python source applications without the compiler.
