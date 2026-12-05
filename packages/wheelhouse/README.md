@@ -1,9 +1,10 @@
-# Wheelhouse
+# Platform Wheelhouses
 
-The GitHub Actions workflow builds separate Linux and Windows wheelhouses for:
-- `core/`: the minimal PySide6 desktop runtime.
-- `visualization/`: optional PyVista/VTK dependencies, including the core requirements.
+The release workflow builds three independent wheel sets for each target:
+- `core/`: minimal PySide6 runtime.
+- `visualization/`: optional PyVista/VTK dependencies, including core requirements.
+- `build/`: PySide6 plus PyInstaller and all native build-tool dependencies.
 
-The generated wheelhouses are packaged into platform-specific ZIP files and published as permanent assets on the repository's GitHub Releases page. Do not commit generated wheels to Git history. Never mix Linux and Windows wheels.
+Generated wheels are stored in platform-specific directories (`linux/` and `windows/`) inside the release ZIP files. Never mix operating-system wheels.
 
-Keep this directory free of generated environments, caches, model weights, and runtime data.
+The native build kit includes the matching build wheelhouse and scripts. Build applications on the same operating system as the target executable.
