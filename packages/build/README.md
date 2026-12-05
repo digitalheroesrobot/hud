@@ -1,66 +1,150 @@
 # Native Desktop Executable Build Kit
 
-This kit compiles a Python/PySide6 application into a native executable distribution for the operating system on which the build is run.
+This directory contains the offline installers, reusable PyInstaller build driver, and a small PySide6 sample application used to verify native desktop packaging.
+
+For the complete package overview, installation procedures, and deployment checklist, see [../README.md](../README.md).
 
 ## Supported build targets
 
-- Ubuntu 22.04 x86_64, Python 3.10
-- Windows 10/11 x86_64, Python 3.10
+- Ubuntu 22.04 LTS, x86_64, Python 3.10
+- Windows 10/11, x86_64, Python 3.10
 
-Build on the target operating system. A Linux build produces Linux binaries; a Windows build produces Windows executables. The build kit does not cross-compile between operating systems.
+Build on the operating system family and architecture that will run the application. Linux builds produce Linux executables; Windows builds produce Windows EXE distributions. This kit does not cross-compile.
 
-## Download and prepare
+## Prepare the offline environment
 
-Download the matching **HUD Python Build Kit** ZIP from the repository Releases page and extract it. The ZIP contains platform-specific offline wheels for PySide6 and PyInstaller.
+Download the matching **HUD Python Build Kit** ZIP from [GitHub Releases](https://github.com/digitalheroesrobot/hud/releases), extract it, and open a terminal in its `packages/` directory.
 
-Linux:
+Ubuntu:
 
-    cd packages
-    bash build/install-env.sh
-
-Windows PowerShell:
-
-    cd packages
-    .\build\install-env.ps1
-
-The scripts create a dedicated `.venv-hud-build` environment and install dependencies without contacting PyPI.
-
-## Build a desktop application
-
-Run from the extracted package directory. Example:
-
-Linux:
-
-    .venv-hud-build/bin/python build/build.py --entrypoint /path/to/my_app/main.py --name MyControlStation --clean
+```bash
+bash build/install-env.sh
+.venv-hud-build/bin/python -m PyInstaller --version
+```
 
 Windows PowerShell:
 
-    .\.venv-hud-build\Scripts\python.exe .\build\build.py --entrypoint C:\src\my_app\main.py --name MyControlStation --clean
+```powershell
+.\build\install-env.ps1
+.\.venv-hud-build\Scripts\python.exe -m PyInstaller --version
+```
 
-The default output is an **onedir** distribution under `dist/<ApplicationName>/`. Copy the entire directory to the target computer; do not copy only the executable. Onedir is the recommended default for faster startup, easier diagnostics, and fewer one-file extraction problems on lower-performance machines.
+The installers require Python 3.10 to be present (`python3.10` on Linux; `py -3.10` and the Python Launcher on Windows). They create `.venv-hud-build/` and install the pinned requirements from the platform-specific local build wheelhouse using `--no-index`. No PyPI connection is used.
 
-Optional switches:
+## Build an application
 
-- `--onefile`: create a single executable. Startup can be slower and temporary extraction is required.
-- `--console`: keep a console window for diagnostic output. The default is a windowed GUI build.
-- `--icon PATH`: set the application icon.
-- `--add-data SOURCE=DEST`: include assets/configuration files; repeat as needed.
-- `--hidden-import MODULE`: add a dynamic import; repeat as needed.
-- `--collect-all PACKAGE`: include package data and binaries; repeat as needed.
-- `--exclude-module MODULE`: omit an unused dependency; repeat as needed.
-- `--app-requirements requirements.txt --wheelhouse PATH`: install application-specific dependencies from a local wheelhouse without network access.
-- `--smoke-test`: launch the produced executable in Qt offscreen mode with `--smoke-test` and verify clean startup.
+Ubuntu:
 
-For example, optional PyVista/VTK application dependencies can be installed into the build environment using the platform visualization wheelhouse and `requirements-visualization.txt`. Larger application-specific dependencies must also have matching wheels in a local wheelhouse for a fully offline build.
+```bash
+.venv-hud-build/bin/python build/build.py \
+  --entrypoint /path/to/my_app/main.py \
+  --name MyControlStation \
+  --clean
+```
 
-## Example
+Windows PowerShell:
 
-    .venv-hud-build/bin/python build/build.py --entrypoint build/examples/hud_demo.py --name HUD-Demo --clean --smoke-test
+```powershell
+.\.venv-hud-build\Scripts\python.exe .\build\build.py `
+  --entrypoint C:\src\my_app\main.py `
+  --name MyControlStation `
+  --clean
+```
 
-The CI pipeline builds this sample on both operating systems and publishes ready-to-run demo distributions alongside the build kits.
+The default output is an **onedir** distribution:
 
-## Application integration notes
+- Linux: `dist/MyControlStation/MyControlStation`
+- Windows: `dist/MyControlStation/MyControlStation.exe`
 
-PyInstaller bundles Python and discovered Python/Qt dependencies, but it does not bundle external system services or drivers. ROS 2 Humble, MoveIt 2, RViz, CAN drivers, camera SDKs, GPU/CUDA runtimes, model weights, and device firmware require separate deployment and validation. A packaged Windows Qt application does not make the ROS 2 Humble robot-control stack Windows-compatible.
+Copy the complete `dist/MyControlStation/` directory to the target computer. Do not copy only the main executable. Onedir is recommended for faster startup, easier diagnostics, and less launch-time extraction overhead on low-performance machines.
 
-Always test the final distribution on a clean target machine without the development environment installed. Review Qt and third-party licenses before redistribution.
+## Build the sample and run a smoke test
+
+Ubuntu:
+
+```bash
+.venv-hud-build/bin/python build/build.py \
+  --entrypoint build/examples/hud_demo.py \
+  --name HUD-Demo \
+  --clean --console --smoke-test
+```
+
+Windows PowerShell:
+
+```powershell
+.\.venv-hud-build\Scripts\python.exe .\build\build.py `
+  --entrypoint .\build\examples\hud_demo.py `
+  --name HUD-Demo `
+  --clean --console --smoke-test
+```
+
+The smoke test launches the compiled program with `--smoke-test`, sets Qt to the offscreen platform when not already configured, and requires a successful exit within 60 seconds. Production applications should implement a safe non-interactive startup check that does not initiate hardware communication or robot motion.
+
+## Build driver arguments
+
+Run `python build/build.py --help` for the live argument list.
+
+| Argument | Meaning |
+|---|---|
+| `--entrypoint FILE` | Required Python entry-point |
+| `--name NAME` | Required output name |
+| `--dist-dir DIR` | Distribution directory (default: `dist`) |
+| `--work-dir DIR` | PyInstaller work directory (default: `build-work`) |
+| `--spec-dir DIR` | Spec-file directory (default: `build-spec`) |
+| `--onefile` | Create a single executable instead of onedir |
+| `--console` | Keep a console window; default is windowed GUI |
+| `--icon PATH` | Set the application icon |
+| `--add-data SOURCE=DEST` | Include a data file or directory; repeatable |
+| `--hidden-import MODULE` | Include a dynamic import; repeatable |
+| `--collect-all PACKAGE` | Collect package data and binaries; repeatable |
+| `--exclude-module MODULE` | Exclude an unused module; repeatable |
+| `--app-requirements FILE` | Install application-specific requirements before packaging |
+| `--wheelhouse DIR` | Local wheels required for offline application dependency installation |
+| `--smoke-test` | Run the built executable with `--smoke-test` |
+| `--clean` | Remove the named app's previous output and intermediate files |
+
+Example with assets:
+
+```bash
+.venv-hud-build/bin/python build/build.py \
+  --entrypoint /src/app/main.py \
+  --name ControlStation \
+  --add-data /src/app/assets=assets \
+  --hidden-import my_dynamic_plugin \
+  --collect-all my_plugin_package \
+  --clean
+```
+
+Example with application-specific offline wheels:
+
+```bash
+.venv-hud-build/bin/python build/build.py \
+  --entrypoint /src/app/main.py \
+  --name ControlStation \
+  --app-requirements /src/app/requirements.txt \
+  --wheelhouse /src/offline-wheels
+```
+
+Every required wheel must already exist in the local wheelhouse and match the OS, architecture, and Python version. The build script deliberately uses pip's `--no-index` option and will fail rather than silently download missing dependencies.
+
+## Onefile versus onedir
+
+Use onedir by default for robot and UAV control-station software. It avoids extracting the entire application to a temporary directory on every launch, usually starts faster, and is easier to inspect when a Qt plugin or shared library is missing.
+
+Use `--onefile` only when a single-file delivery is required. Onefile startup may be slower and it extracts files at runtime.
+
+## Runtime considerations
+
+PyInstaller bundles Python and dependencies that it discovers, but it does not install external OS services, kernel drivers, firmware, or all system libraries.
+
+Linux targets may need compatible system Qt/XCB, display-server, OpenGL/EGL, and other shared libraries. The CI workflow installs Qt/XCB libraries on its Ubuntu runner for its own smoke test; those packages are not automatically installed on the deployed machine.
+
+ROS 2 Humble, MoveIt 2, RViz, CAN/CAN-FD drivers, RealSense SDK, GPU/CUDA runtimes, firmware, and MegaPose model assets require separate deployment and testing. A packaged Windows Qt application does not make the ROS 2 Humble robotics stack Windows-compatible.
+
+Keep PyVista/VTK optional unless the application needs 3D visualization. They increase package size and can affect memory use and startup.
+
+## CI and licensing
+
+The GitHub Actions workflow builds this sample independently on Ubuntu and Windows, installs each toolchain from its local wheelhouse, and runs the compiled executable smoke test. Successful main-branch runs publish runtime, build-kit, and demo ZIPs as GitHub Release assets.
+
+Review Qt/PySide6 and all third-party license terms before redistribution, including any LGPL/GPL or commercial licensing obligations.
