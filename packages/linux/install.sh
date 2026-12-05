@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 PACKAGES_DIR="$(cd -- "${SCRIPT_DIR}/.." && pwd)"
-WHEELHOUSE="${1:-${PACKAGES_DIR}/wheelhouse/linux}"
+WHEELHOUSE="${1:-${PACKAGES_DIR}/wheelhouse/linux/core}"
 VENV_DIR="${HUD_VENV_DIR:-${PACKAGES_DIR}/.venv-hud}"
 
 if ! command -v python3.10 >/dev/null 2>&1; then
