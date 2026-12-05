@@ -93,7 +93,7 @@ jobs:
       - name: Create offline runtime ZIP bundle
         shell: bash
         run: |
-          cd bundle
+          cd runtime-bundle
           python -m zipfile -c "../hud-python-offline-${{ matrix.label }}.zip" .
       - name: Create offline native build kit ZIP
         shell: bash
