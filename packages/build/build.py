@@ -62,8 +62,13 @@ def main() -> int:
 
     if args.clean:
         for path in (dist_dir / args.name, work_dir / args.name, spec_dir / args.name):
-            if path.exists():
+            if path.is_dir():
                 shutil.rmtree(path)
+            elif path.is_file():
+                path.unlink()
+        spec_file = spec_dir / f"{args.name}.spec"
+        if spec_file.is_file():
+            spec_file.unlink()
 
     dist_dir.mkdir(parents=True, exist_ok=True)
     work_dir.mkdir(parents=True, exist_ok=True)
