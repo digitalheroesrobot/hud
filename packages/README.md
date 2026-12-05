@@ -16,14 +16,13 @@ PySide6 is the standard Qt binding because the existing OpenArmX Control Station
 - requirements-core.txt: minimal desktop UI runtime.
 - requirements-visualization.txt: optional 3D visualization add-ons; do not install on low-spec machines unless needed.
 - linux/ and windows/: offline installation scripts.
-- wheelhouse/: destination for downloaded wheel files. Binary wheels are generated as platform-specific GitHub Actions artifacts rather than committed to Git.
+- wheelhouse/: platform-specific core and optional visualization wheel directories inside each release bundle. The ZIP bundles are published as permanent GitHub Release assets.
 
 ## Build the offline bundles
 
-1. Open the repository's Actions tab.
-2. Run **Build offline Python packages** (or push a change under packages/).
-3. Download the artifact matching the target operating system.
-4. Extract it on the offline computer.
+1. Open the repository's **Releases** page.
+2. Download the latest `hud-python-offline-...` ZIP for the target operating system.
+3. Extract it on the offline computer. Each ZIP includes its matching core and visualization wheelhouses.
 
 The workflow downloads binary wheels for the selected OS and Python 3.10. Linux and Windows wheels are not interchangeable. The workflow never attempts to build packages from source.
 
@@ -32,14 +31,14 @@ The workflow downloads binary wheels for the selected OS and Python 3.10. Linux 
 Linux:
 
     cd packages
-    bash linux/install.sh /path/to/extracted/wheelhouse
+    bash linux/install.sh
 
 Windows PowerShell:
 
     cd packages
-    .\\windows\\install.ps1 -WheelhousePath C:\\path\\to\\extracted\\wheelhouse
+    .\\windows\\install.ps1
 
-Both scripts install into a local virtual environment named .venv-hud and use --no-index; they do not contact PyPI.
+Both scripts use the platform-specific core wheelhouse bundled in the ZIP, install into a local virtual environment named .venv-hud, and use --no-index; they do not contact PyPI. The optional visualization wheels are kept separately under wheelhouse/<platform>/visualization. Install them only when needed, using the same virtual environment and `--no-index --find-links` with that directory.
 
 ## Important integration boundary
 
