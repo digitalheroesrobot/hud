@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - "feature/**"
     paths:
       - "packages/**"
       - ".github/workflows/build-offline-packages.yml"
@@ -118,7 +119,7 @@ jobs:
 
   publish-release:
     name: Publish permanent repository downloads
-    if: github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build-wheelhouse
     runs-on: ubuntu-latest
     steps:
