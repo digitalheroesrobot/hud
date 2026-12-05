@@ -21,8 +21,10 @@ jobs:
         include:
           - label: ubuntu-22.04-x86_64-py310
             os: ubuntu-22.04
+            platform_dir: linux
           - label: windows-x86_64-py310
             os: windows-2022
+            platform_dir: windows
     runs-on: ${{ matrix.os }}
     steps:
       - name: Check out repository
@@ -33,17 +35,23 @@ jobs:
           python-version: "3.10"
       - name: Upgrade pip
         run: python -m pip install --upgrade pip
-      - name: Download binary wheels
-        run: python -m pip download --only-binary=:all: --dest wheelhouse -r packages/requirements-core.txt
-      - name: Verify offline installation
-        run: python -m pip install --no-index --find-links wheelhouse --dry-run -r packages/requirements-core.txt
+      - name: Download core binary wheels
+        run: 'python -m pip download --only-binary=:all: --dest wheelhouse/core -r packages/requirements-core.txt'
+      - name: Download optional visualization binary wheels
+        run: 'python -m pip download --only-binary=:all: --dest wheelhouse/visualization -r packages/requirements-visualization.txt'
+      - name: Verify core offline installation
+        run: 'python -m pip install --no-index --find-links wheelhouse/core --dry-run -r packages/requirements-core.txt'
+      - name: Verify visualization offline installation
+        run: 'python -m pip install --no-index --find-links wheelhouse/visualization --dry-run -r packages/requirements-visualization.txt'
       - name: Assemble offline bundle
         shell: bash
         run: |
-          mkdir -p bundle/packages/wheelhouse
+          mkdir -p bundle/packages/wheelhouse/${{ matrix.platform_dir }}/core
+          mkdir -p bundle/packages/wheelhouse/${{ matrix.platform_dir }}/visualization
           cp -R packages/. bundle/packages/
-          cp wheelhouse/*.whl bundle/packages/wheelhouse/
-          printf '%s\\n' "${{ matrix.label }}" > bundle/TARGET.txt
+          cp wheelhouse/core/*.whl bundle/packages/wheelhouse/${{ matrix.platform_dir }}/core/
+          cp wheelhouse/visualization/*.whl bundle/packages/wheelhouse/${{ matrix.platform_dir }}/visualization/
+          printf '%s\n' "${{ matrix.label }}" > bundle/TARGET.txt
           cd bundle
           python -m zipfile -c "../hud-python-offline-${{ matrix.label }}.zip" .
       - name: Upload build artifact
@@ -74,7 +82,6 @@ jobs:
             Offline Python desktop runtime bundles for Linux and Windows.
 
             Target: Python 3.10, x86_64.
-            Includes PySide6 and the offline installer scripts.
-            Optional visualization dependencies are listed separately in the bundle.
+            Includes PySide6 core wheels, optional PyVista/VTK wheels, and offline installers.
           files: release-assets/*.zip
           fail_on_unmatched_files: true
