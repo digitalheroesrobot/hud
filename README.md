@@ -4,6 +4,6 @@ HUD is the shared foundation for high-performance, HUD-style desktop application
 
 ## Offline Python packages
 
-Platform-specific Python 3.10 / PySide6 offline runtime bundles and installation instructions are maintained in [packages](packages/README.md). Download the Linux or Windows wheelhouse from the **Build offline Python packages** workflow artifacts.
+Platform-specific Python 3.10 / PySide6 offline runtime bundles and installation instructions are maintained in [packages](packages/README.md). Download the permanent Linux or Windows ZIP bundle from the repository's **Releases** page.
 
 The existing OpenArmX desktop applications use PySide6. The package baseline standardizes on PySide6 and keeps optional 3D visualization dependencies separate to preserve startup speed and reduce memory use on low-spec computers.
