@@ -39,19 +39,40 @@ jobs:
         run: 'python -m pip download --only-binary=:all: --dest wheelhouse/core -r packages/requirements-core.txt'
       - name: Download optional visualization binary wheels
         run: 'python -m pip download --only-binary=:all: --dest wheelhouse/visualization -r packages/requirements-visualization.txt'
-      - name: Verify core offline installation
+      - name: Verify core dependency resolution
         run: 'python -m pip install --no-index --find-links wheelhouse/core --dry-run -r packages/requirements-core.txt'
-      - name: Verify visualization offline installation
+      - name: Verify visualization dependency resolution
         run: 'python -m pip install --no-index --find-links wheelhouse/visualization --dry-run -r packages/requirements-visualization.txt'
-      - name: Assemble offline bundle
+      - name: Stage platform wheelhouses
         shell: bash
         run: |
-          mkdir -p bundle/packages/wheelhouse/${{ matrix.platform_dir }}/core
-          mkdir -p bundle/packages/wheelhouse/${{ matrix.platform_dir }}/visualization
+          mkdir -p packages/wheelhouse/${{ matrix.platform_dir }}/core
+          mkdir -p packages/wheelhouse/${{ matrix.platform_dir }}/visualization
+          cp wheelhouse/core/*.whl packages/wheelhouse/${{ matrix.platform_dir }}/core/
+          cp wheelhouse/visualization/*.whl packages/wheelhouse/${{ matrix.platform_dir }}/visualization/
+          mkdir -p bundle/packages
           cp -R packages/. bundle/packages/
-          cp wheelhouse/core/*.whl bundle/packages/wheelhouse/${{ matrix.platform_dir }}/core/
-          cp wheelhouse/visualization/*.whl bundle/packages/wheelhouse/${{ matrix.platform_dir }}/visualization/
           printf '%s\n' "${{ matrix.label }}" > bundle/TARGET.txt
+      - name: Test Linux offline installer and optional visualization
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          bash packages/linux/install.sh
+          packages/.venv-hud/bin/python -c "from PySide6.QtCore import qVersion; print('Core runtime verified:', qVersion())"
+          packages/.venv-hud/bin/python -m pip install --no-index --find-links packages/wheelhouse/linux/visualization -r packages/requirements-visualization.txt
+          packages/.venv-hud/bin/python -c "import pyvista, vtk; print('Visualization runtime verified:', pyvista.__version__, vtk.vtkVersion.GetVTKVersion())"
+      - name: Test Windows offline installer and optional visualization
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          & .\packages\windows\install.ps1
+          $pythonExe = ".\packages\.venv-hud\Scripts\python.exe"
+          & $pythonExe -c "from PySide6.QtCore import qVersion; print('Core runtime verified:', qVersion())"
+          & $pythonExe -m pip install --no-index --find-links packages/wheelhouse/windows/visualization -r packages/requirements-visualization.txt
+          & $pythonExe -c "import pyvista, vtk; print('Visualization runtime verified:', pyvista.__version__, vtk.vtkVersion.GetVTKVersion())"
+      - name: Create offline ZIP bundle
+        shell: bash
+        run: |
           cd bundle
           python -m zipfile -c "../hud-python-offline-${{ matrix.label }}.zip" .
       - name: Upload build artifact
@@ -83,5 +104,6 @@ jobs:
 
             Target: Python 3.10, x86_64.
             Includes PySide6 core wheels, optional PyVista/VTK wheels, and offline installers.
+            Both core and optional visualization installations are tested offline on the target operating system.
           files: release-assets/*.zip
           fail_on_unmatched_files: true
