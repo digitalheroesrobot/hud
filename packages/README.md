@@ -39,35 +39,16 @@ PySide6 is the standard Qt binding for this repository because the existing Open
 
 The published build-kit ZIP contains the matching platform wheelhouses and scripts. The smaller runtime ZIP omits the compiler and its build-only dependencies.
 
-## 3. Choose the right download
+## 3. Download the runtime directly from this repository
 
-Open the [GitHub Releases](https://github.com/digitalheroesrobot/hud/releases) page and select the latest release named **Offline Python Runtime and Native Build Kits**.
+Team members do not need to run a script or browse the Releases page. Open the [runtime download directory](runtime/README.md) and click the ZIP for the target operating system:
 
-Each release publishes three ZIPs per target:
+- Ubuntu 22.04 x86_64: [Download the offline runtime ZIP](https://github.com/digitalheroesrobot/hud/releases/latest/download/hud-python-offline-ubuntu-22.04-x86_64-py310.zip)
+- Windows 10/11 x86_64: [Download the offline runtime ZIP](https://github.com/digitalheroesrobot/hud/releases/latest/download/hud-python-offline-windows-x86_64-py310.zip)
 
-| ZIP name prefix | Intended use |
-|---|---|
-| `hud-python-offline-...` | Install the minimal offline PySide6 runtime in a Python virtual environment |
-| `hud-python-build-kit-...` | Set up an offline PyInstaller environment and compile your own application |
-| `hud-demo-app-...` | Run the already compiled demonstration application; no Python installation is needed for the demo itself |
+The links always point to the latest published runtime release. The ZIP contains the offline Python package wheelhouse; it does not include the Python interpreter itself. The target computer must already have Python 3.10 installed to use the Python runtime installer.
 
-Extract the ZIP on the matching operating system. For the runtime and build-kit ZIPs, the extracted directory contains the `packages/` directory. Open a terminal in that directory before running the commands below.
-
-## 4.1 One-command Linux wheelhouse download from a repository clone
-
-A normal Git clone does not contain the large platform wheelhouse files. Team members can still start from only the repository URL: clone the repository, then run the downloader below. It automatically fetches the latest Ubuntu 22.04 x86_64 runtime release and places the Linux wheels in the directory expected by `linux/install.sh`.
-
-```bash
-git clone https://github.com/digitalheroesrobot/hud.git
-cd hud
-bash packages/linux/download-wheelhouse.sh
-cd packages
-bash linux/install.sh
-```
-
-The downloader requires `curl` and `unzip`. It downloads the latest stable asset through GitHub's `releases/latest/download` URL, so team members do not need to open the Releases page or copy a version-specific URL. It only downloads the Linux core, visualization, and build wheelhouse directories; the standard runtime installation uses the core wheels.
-
-For Windows, download the matching Windows runtime ZIP from [GitHub Releases](https://github.com/digitalheroesrobot/hud/releases) and extract it before running the PowerShell installer.
+The larger **native build-kit** ZIPs and the compiled demo ZIPs are separate downloads. They are not needed by team members who only need the runtime.
 
 ## 4. Install the minimal Python/Qt runtime
 
