@@ -1,0 +1,3 @@
+# Offline native executable build toolchain.
+-r requirements-core.txt
+PyInstaller==6.11.1
