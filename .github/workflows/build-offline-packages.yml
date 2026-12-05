@@ -1,10 +1,15 @@
-name: Build offline Python packages
+name: Build offline Python packages and native applications
 
 on:
   workflow_dispatch:
   push:
     branches:
       - main
+      - "feature/**"
+    paths:
+      - "packages/**"
+      - ".github/workflows/build-offline-packages.yml"
+  pull_request:
     paths:
       - "packages/**"
       - ".github/workflows/build-offline-packages.yml"
@@ -14,7 +19,7 @@ permissions:
 
 jobs:
   build-wheelhouse:
-    name: Build ${{ matrix.label }} wheelhouse
+    name: Build ${{ matrix.label }} packages and executable
     strategy:
       fail-fast: false
       matrix:
@@ -39,71 +44,109 @@ jobs:
         run: 'python -m pip download --only-binary=:all: --dest wheelhouse/core -r packages/requirements-core.txt'
       - name: Download optional visualization binary wheels
         run: 'python -m pip download --only-binary=:all: --dest wheelhouse/visualization -r packages/requirements-visualization.txt'
+      - name: Download native build tool binary wheels
+        run: 'python -m pip download --only-binary=:all: --dest wheelhouse/build -r packages/requirements-build.txt'
       - name: Verify core dependency resolution
         run: 'python -m pip install --no-index --find-links wheelhouse/core --dry-run -r packages/requirements-core.txt'
       - name: Verify visualization dependency resolution
         run: 'python -m pip install --no-index --find-links wheelhouse/visualization --dry-run -r packages/requirements-visualization.txt'
-      - name: Stage platform wheelhouses
+      - name: Verify native build dependency resolution
+        run: 'python -m pip install --no-index --find-links wheelhouse/build --dry-run -r packages/requirements-build.txt'
+      - name: Stage platform wheelhouses and build kit
         shell: bash
         run: |
           mkdir -p packages/wheelhouse/${{ matrix.platform_dir }}/core
           mkdir -p packages/wheelhouse/${{ matrix.platform_dir }}/visualization
+          mkdir -p packages/wheelhouse/${{ matrix.platform_dir }}/build
           cp wheelhouse/core/*.whl packages/wheelhouse/${{ matrix.platform_dir }}/core/
           cp wheelhouse/visualization/*.whl packages/wheelhouse/${{ matrix.platform_dir }}/visualization/
-          mkdir -p bundle/packages
+          cp wheelhouse/build/*.whl packages/wheelhouse/${{ matrix.platform_dir }}/build/
+          mkdir -p bundle/packages runtime-bundle/packages
           cp -R packages/. bundle/packages/
-          printf '%s\n' "${{ matrix.label }}" > bundle/TARGET.txt
-      - name: Test Linux offline installer and optional visualization
+          cp -R packages/. runtime-bundle/packages/
+          rm -rf runtime-bundle/packages/build runtime-bundle/packages/requirements-build.txt runtime-bundle/packages/wheelhouse/${{ matrix.platform_dir }}/build
+          echo "${{ matrix.label }}" > bundle/TARGET.txt
+          echo "${{ matrix.label }}" > runtime-bundle/TARGET.txt
+      - name: Install Linux Qt runtime libraries for executable smoke test
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libegl1 libgl1 libxkbcommon-x11-0 libxcb-cursor0 libxcb-icccm4 libxcb-keysyms1 libxcb-image0 libxcb-render-util0 libxcb-shape0 libxcb-xkb1
+      - name: Test Linux offline build kit and compile demo
         if: runner.os == 'Linux'
         shell: bash
         run: |
-          bash packages/linux/install.sh
-          packages/.venv-hud/bin/python -c "from PySide6.QtCore import qVersion; print('Core runtime verified:', qVersion())"
-          packages/.venv-hud/bin/python -m pip install --no-index --find-links packages/wheelhouse/linux/visualization -r packages/requirements-visualization.txt
-          packages/.venv-hud/bin/python -c "import pyvista, vtk; print('Visualization runtime verified:', pyvista.__version__, vtk.vtkVersion.GetVTKVersion())"
-      - name: Test Windows offline installer and optional visualization
+          export HUD_BUILD_VENV_DIR="$RUNNER_TEMP/hud-build-venv"
+          bash packages/build/install-env.sh
+          "$HUD_BUILD_VENV_DIR/bin/python" packages/build/build.py --entrypoint packages/build/examples/hud_demo.py --name HUD-Demo --dist-dir build-output --work-dir build-work --spec-dir build-spec --console --clean --smoke-test
+          cd build-output
+          python -m zipfile -c "../hud-demo-app-${{ matrix.label }}.zip" HUD-Demo
+      - name: Test Windows offline build kit and compile demo
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          & .\packages\windows\install.ps1
-          $pythonExe = ".\packages\.venv-hud\Scripts\python.exe"
-          & $pythonExe -c "from PySide6.QtCore import qVersion; print('Core runtime verified:', qVersion())"
-          & $pythonExe -m pip install --no-index --find-links packages/wheelhouse/windows/visualization -r packages/requirements-visualization.txt
-          & $pythonExe -c "import pyvista, vtk; print('Visualization runtime verified:', pyvista.__version__, vtk.vtkVersion.GetVTKVersion())"
-      - name: Create offline ZIP bundle
+          $env:HUD_BUILD_VENV_DIR = Join-Path $env:RUNNER_TEMP "hud-build-venv"
+          & .\\packages\\build\\install-env.ps1
+          $pythonExe = Join-Path $env:HUD_BUILD_VENV_DIR "Scripts\\python.exe"
+          & $pythonExe .\\packages\\build\\build.py --entrypoint .\\packages\\build\\examples\\hud_demo.py --name HUD-Demo --dist-dir build-output --work-dir build-work --spec-dir build-spec --console --clean --smoke-test
+          if ($LASTEXITCODE -ne 0) { throw "Native demo executable build or smoke test failed." }
+          Push-Location build-output
+          & $pythonExe -m zipfile -c ..\\hud-demo-app-${{ matrix.label }}.zip HUD-Demo
+          Pop-Location
+      - name: Create offline runtime ZIP bundle
+        shell: bash
+        run: |
+          cd runtime-bundle
+          python -m zipfile -c "../hud-python-offline-${{ matrix.label }}.zip" .
+      - name: Create offline native build kit ZIP
         shell: bash
         run: |
           cd bundle
-          python -m zipfile -c "../hud-python-offline-${{ matrix.label }}.zip" .
-      - name: Upload build artifact
+          python -m zipfile -c "../hud-python-build-kit-${{ matrix.label }}.zip" .
+      - name: Upload offline runtime bundle
         uses: actions/upload-artifact@v4
         with:
           name: hud-python-offline-${{ matrix.label }}
           path: hud-python-offline-${{ matrix.label }}.zip
           if-no-files-found: error
           retention-days: 90
+      - name: Upload native build kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: hud-python-build-kit-${{ matrix.label }}
+          path: hud-python-build-kit-${{ matrix.label }}.zip
+          if-no-files-found: error
+          retention-days: 90
+      - name: Upload compiled demo executable
+        uses: actions/upload-artifact@v4
+        with:
+          name: hud-demo-app-${{ matrix.label }}
+          path: hud-demo-app-${{ matrix.label }}.zip
+          if-no-files-found: error
+          retention-days: 90
 
   publish-release:
     name: Publish permanent repository downloads
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     needs: build-wheelhouse
     runs-on: ubuntu-latest
     steps:
       - name: Download Linux and Windows bundles
         uses: actions/download-artifact@v4
         with:
-          pattern: hud-python-offline-*
+          pattern: hud-*
           path: release-assets
           merge-multiple: true
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: offline-python-${{ github.run_id }}
-          name: Offline Python Packages ${{ github.run_number }}
+          tag_name: offline-python-build-${{ github.run_id }}
+          name: Offline Python Runtime and Native Build Kits ${{ github.run_number }}
           body: |
-            Offline Python desktop runtime bundles for Linux and Windows.
+            Platform-specific offline Python desktop runtimes, PyInstaller native build environments, and compiled PySide6 demo applications.
 
-            Target: Python 3.10, x86_64.
-            Includes PySide6 core wheels, optional PyVista/VTK wheels, and offline installers.
-            Both core and optional visualization installations are tested offline on the target operating system.
+            Targets: Ubuntu 22.04 x86_64 and Windows 10/11 x86_64, Python 3.10.
+            Each platform has a runtime ZIP, a native build-kit ZIP, and a ready-to-run demo application ZIP.
+            The native build pipeline is executed and smoke-tested on its target operating system.
           files: release-assets/*.zip
           fail_on_unmatched_files: true

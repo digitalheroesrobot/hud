@@ -1,32 +1,38 @@
-# Offline Python Desktop Packages
+# Offline Python Desktop and Native Build Packages
 
-This directory provides reproducible, platform-specific offline Python runtimes for HUD-style desktop applications built with **PySide6**.
+This directory provides reproducible, platform-specific offline Python runtimes and native executable build environments for HUD-style desktop applications built with **PySide6**.
 
 ## Supported baseline
 
 | Target | Python | Architecture | Package format |
 |---|---:|---|---|
-| Ubuntu 22.04 LTS | 3.10 | x86_64 | manylinux wheels |
-| Windows 10/11 | 3.10 | x86_64 | win_amd64 wheels |
+| Ubuntu 22.04 LTS | 3.10 | x86_64 | manylinux wheels and Linux ELF executables |
+| Windows 10/11 | 3.10 | x86_64 | win_amd64 wheels and Windows EXE bundles |
 
 PySide6 is the standard Qt binding because the existing OpenArmX Control Station, Motor Manager, and painting GUI already use it. PyQt6 is intentionally not mixed into this baseline.
 
-## Contents
+## Package profiles
 
-- requirements-core.txt: minimal desktop UI runtime.
-- requirements-visualization.txt: optional 3D visualization add-ons; do not install on low-spec machines unless needed.
-- linux/ and windows/: offline installation scripts.
-- wheelhouse/: platform-specific core and optional visualization wheel directories inside each release bundle. The ZIP bundles are published as permanent GitHub Release assets.
+- `requirements-core.txt`: minimal PySide6 desktop runtime.
+- `requirements-visualization.txt`: optional PyVista/VTK add-ons; keep separate on low-spec machines.
+- `requirements-build.txt`: core runtime plus pinned PyInstaller native executable compiler.
+- `linux/` and `windows/`: offline runtime installation scripts.
+- `build/`: offline build-environment installers, generic PyInstaller build driver, and a sample PySide6 application.
+- `wheelhouse/<platform>/core`: platform-specific core wheels.
+- `wheelhouse/<platform>/visualization`: optional 3D visualization wheels.
+- `wheelhouse/<platform>/build`: platform-specific PyInstaller build-tool wheels.
 
-## Build the offline bundles
+## Download from GitHub
 
-1. Open the repository's **Releases** page.
-2. Download the latest `hud-python-offline-...` ZIP for the target operating system.
-3. Extract it on the offline computer. Each ZIP includes its matching core and visualization wheelhouses.
+Open the repository's [Releases](https://github.com/digitalheroesrobot/hud/releases) page and select the latest release named **Offline Python Runtime and Native Build Kits**. Each supported platform has three ZIP files:
 
-The workflow downloads binary wheels for the selected OS and Python 3.10. Linux and Windows wheels are not interchangeable. The workflow never attempts to build packages from source.
+1. `hud-python-offline-...`: lightweight runtime dependencies.
+2. `hud-python-build-kit-...`: offline compiler environment and all matching wheels.
+3. `hud-demo-app-...`: a compiled, ready-to-run PySide6 demonstration application.
 
-## Install on an offline computer
+Extract the ZIP matching the target OS. Linux and Windows wheels/executables are not interchangeable.
+
+## Install a runtime
 
 Linux:
 
@@ -36,16 +42,54 @@ Linux:
 Windows PowerShell:
 
     cd packages
-    .\\windows\\install.ps1
+    .\windows\install.ps1
 
-Both scripts use the platform-specific core wheelhouse bundled in the ZIP, install into a local virtual environment named .venv-hud, and use --no-index; they do not contact PyPI. The optional visualization wheels are kept separately under wheelhouse/<platform>/visualization. Install them only when needed, using the same virtual environment and `--no-index --find-links` with that directory.
+## Install the native build environment
 
-## Important integration boundary
+Linux:
 
-These bundles provide the Python/Qt desktop layer, not an entire robot software image. ROS 2 Humble, MoveIt 2, RViz, CAN drivers, RealSense SDK, camera firmware, GPU/CUDA components, and MegaPose model weights have separate OS/hardware/system dependencies. In particular, the existing ROS 2 Humble deployment is Ubuntu 22.04; a Windows Qt runtime does not make ROS 2 robot-control features portable to Windows.
+    cd packages
+    bash build/install-env.sh
 
-Keep the core environment small for low-performance computers. Install optional visualization packages only on machines that need them. Do not place robot credentials, calibration data, model weights, or runtime recordings in this repository's wheelhouse.
+Windows PowerShell:
+
+    cd packages
+    .\build\install-env.ps1
+
+The build scripts create a dedicated `.venv-hud-build` virtual environment and install PySide6 and PyInstaller from the local platform wheelhouse with `--no-index`. No PyPI connection is required.
+
+## Compile an application
+
+Linux:
+
+    .venv-hud-build/bin/python build/build.py --entrypoint /path/to/app/main.py --name MyControlStation --clean
+
+Windows PowerShell:
+
+    .\.venv-hud-build\Scripts\python.exe .\build\build.py --entrypoint C:\src\app\main.py --name MyControlStation --clean
+
+The default output is an **onedir** distribution under `dist/<ApplicationName>/`. Copy the entire folder to the target computer. Onedir is recommended for faster startup, simpler diagnostics, and lower extraction overhead on low-performance machines.
+
+Useful options:
+
+- `--onefile`: create one executable; startup may be slower.
+- `--console`: keep a console window for diagnostics; GUI mode is the default.
+- `--icon PATH`: application icon.
+- `--add-data SOURCE=DEST`: include assets or configuration files; repeat as needed.
+- `--hidden-import MODULE`: include dynamic imports; repeat as needed.
+- `--collect-all PACKAGE`: include package data and binaries; repeat as needed.
+- `--exclude-module MODULE`: omit unused dependencies.
+- `--app-requirements requirements.txt --wheelhouse PATH`: install application-specific dependencies from a local wheelhouse without internet access.
+- `--smoke-test`: launch the generated executable in Qt offscreen mode and verify startup.
+
+Build on the operating system you are targeting. Linux builds produce Linux executables; Windows builds produce Windows EXE distributions. This kit does not cross-compile between operating systems.
+
+## Integration boundary
+
+PyInstaller packages Python and discovered Python/Qt dependencies. It does not package external services, kernel drivers, hardware firmware, or every system library. ROS 2 Humble, MoveIt 2, RViz, CAN drivers, RealSense SDK, GPU/CUDA components, and MegaPose model weights retain separate OS/hardware deployment requirements. In particular, packaging a Windows Qt application does not make the ROS 2 Humble robot-control stack Windows-compatible.
+
+For fully offline builds, every application-specific dependency must have a compatible wheel in the selected local wheelhouse. Always test the final distribution on a clean target machine without the development environment installed.
 
 ## Licensing
 
-PySide6 is distributed under Qt's applicable LGPL/GPL and commercial licensing terms. Review Qt licensing obligations before redistributing or embedding it in a commercial product. Third-party wheel licenses remain applicable.
+PySide6 is distributed under Qt's applicable LGPL/GPL and commercial licensing terms. Review Qt licensing obligations before redistribution or embedding it in a commercial product. Third-party wheel licenses remain applicable.
