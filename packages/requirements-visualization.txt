@@ -1,0 +1,5 @@
+# Optional 3D visualization profile.
+# This profile is intentionally separate from the lightweight desktop core.
+-r requirements-core.txt
+pyvista==0.43.10
+vtk==9.3.1

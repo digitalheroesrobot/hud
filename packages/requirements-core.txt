@@ -1,0 +1,3 @@
+# Minimal desktop UI runtime shared by HUD applications.
+# Pinned for a reproducible Python 3.10 offline bundle.
+PySide6==6.7.3
