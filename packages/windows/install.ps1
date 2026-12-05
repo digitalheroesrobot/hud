@@ -1,6 +1,5 @@
 param(
-    [Parameter(Mandatory = $true)]
-    [string]$WheelhousePath,
+    [string]$WheelhousePath = (Join-Path (Split-Path $PSScriptRoot -Parent) "wheelhouse\windows\core"),
     [string]$VenvPath = (Join-Path (Split-Path $PSScriptRoot -Parent) ".venv-hud")
 )
 
@@ -24,7 +23,7 @@ if ($wheels.Count -eq 0) {
 & py -3.10 -m venv $VenvPath
 if ($LASTEXITCODE -ne 0) { throw "Could not create virtual environment." }
 
-$pythonExe = Join-Path $VenvPath "Scripts\\python.exe"
+$pythonExe = Join-Path $VenvPath "Scripts\python.exe"
 $requirements = Join-Path (Split-Path $PSScriptRoot -Parent) "requirements-core.txt"
 & $pythonExe -m pip install --no-index --find-links $wheelhouse -r $requirements
 if ($LASTEXITCODE -ne 0) { throw "Offline package installation failed." }
